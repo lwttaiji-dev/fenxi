@@ -1,0 +1,2240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PaperWise - AI论文智能分析平台</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #f0f4f8;
+            --bg-secondary: #e8eef4;
+            --bg-card: rgba(255, 255, 255, 0.7);
+            --bg-glass: rgba(255, 255, 255, 0.5);
+            --accent-cyan: #0066ff;
+            --accent-purple: #7c3aed;
+            --accent-pink: #ec4899;
+            --accent-blue: #0ea5e9;
+            --success: #10b981;
+            --text-primary: #1a1a2e;
+            --text-secondary: #4b5563;
+            --border-glass: rgba(0, 102, 255, 0.2);
+            --border-strong: rgba(0, 102, 255, 0.4);
+            --gradient-main: linear-gradient(135deg, #0066ff 0%, #7c3aed 50%, #ec4899 100%);
+            --gradient-glow: linear-gradient(135deg, rgba(0, 102, 255, 0.3) 0%, rgba(124, 58, 237, 0.3) 100%);
+            --cyber-blue: #0066ff;
+            --cyber-purple: #7c3aed;
+            --cyber-cyan: #0ea5e9;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #f0f7ff 0%, #e8f4f8 50%, #f5f0ff 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Canvas 背景 */
+        #bgCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* 网格线 */
+        .grid-lines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+            background:
+                linear-gradient(90deg, rgba(0, 102, 255, 0.08) 1px, transparent 1px),
+                linear-gradient(rgba(0, 102, 255, 0.08) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+
+        .grid-lines::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at center, transparent 40%, var(--bg-primary) 100%);
+        }
+
+        /* 扫描线效果 - 亮色版 */
+        .scanline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 4px,
+                rgba(0, 102, 255, 0.03) 4px,
+                rgba(0, 102, 255, 0.03) 8px
+            );
+            animation: scanline-move 0.15s linear infinite;
+        }
+
+        @keyframes scanline-move {
+            0% { background-position: 0 0; }
+            100% { background-position: 0 4px; }
+        }
+
+        /* 暗角效果 - 轻量版 */
+        .vignette {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 11;
+            pointer-events: none;
+            background: radial-gradient(ellipse at center, transparent 50%, rgba(0, 102, 255, 0.03) 100%);
+        }
+
+        /* 科技感装饰线 */
+        .tech-line {
+            position: fixed;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .tech-line-h {
+            width: 200px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--cyber-blue), transparent);
+            opacity: 0.4;
+        }
+
+        .tech-line-v {
+            width: 2px;
+            height: 150px;
+            background: linear-gradient(180deg, transparent, var(--cyber-purple), transparent);
+            opacity: 0.4;
+        }
+                linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 60px 60px;
+            z-index: 0;
+        }
+
+        /* 导航栏 */
+        .navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 80px;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(30px);
+            border-bottom: 2px solid var(--border-strong);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 50px;
+            z-index: 1000;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--text-primary);
+            text-decoration: none;
+        }
+
+        .logo-icon {
+            width: 46px;
+            height: 46px;
+            background: var(--gradient-main);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            box-shadow: 0 4px 20px rgba(0, 245, 255, 0.3);
+        }
+
+        .logo-text {
+            background: var(--gradient-main);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 40px;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 15px;
+            font-weight: 500;
+            position: relative;
+            padding: 8px 0;
+            transition: all 0.3s;
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--gradient-main);
+            transition: width 0.3s;
+        }
+
+        .nav-links a:hover, .nav-links a.active {
+            color: var(--text-primary);
+        }
+
+        .nav-links a:hover::after, .nav-links a.active::after {
+            width: 100%;
+        }
+
+        .nav-actions {
+            display: flex;
+            gap: 14px;
+        }
+
+        .btn {
+            padding: 12px 28px;
+            border-radius: 50px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: inherit;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.7);
+            border: 2px solid var(--border-strong);
+            color: var(--text-primary);
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-ghost:hover {
+            background: rgba(0, 102, 255, 0.08);
+            border-color: var(--cyber-blue);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 102, 255, 0.25);
+        }
+
+        .btn-primary {
+            background: var(--gradient-main);
+            color: white;
+            border: 2px solid transparent;
+            box-shadow: 0 4px 20px rgba(0, 102, 255, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 15px 40px rgba(0, 102, 255, 0.5);
+        }
+
+        .btn-glow::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .btn-glow:hover::before {
+            left: 100%;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+        }
+
+        /* 主容器 */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 120px 50px 60px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* 页面切换 */
+        .page {
+            display: none;
+            animation: fadeInUp 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 首页 */
+        .hero-section {
+            text-align: center;
+            margin-bottom: 60px;
+            position: relative;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 24px;
+            background: rgba(0, 255, 136, 0.05);
+            border: 1px solid rgba(0, 255, 136, 0.2);
+            border-radius: 50px;
+            font-size: 13px;
+            color: var(--cyber-green);
+            margin-bottom: 24px;
+            backdrop-filter: blur(10px);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .hero-badge .dot {
+            width: 8px;
+            height: 8px;
+            background: var(--cyber-green);
+            border-radius: 50%;
+            animation: pulse-dot 2s infinite;
+            box-shadow: 0 0 10px var(--cyber-green);
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+
+        .hero-title {
+            font-size: 56px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            line-height: 1.2;
+        }
+
+        .hero-title .gradient-text {
+            background: var(--gradient-main);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-subtitle {
+            font-size: 18px;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto 50px;
+            line-height: 1.7;
+        }
+
+        .hero-title {
+            font-size: 56px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            line-height: 1.2;
+            color: var(--text-primary);
+        }
+
+        .hero-title .gradient-text {
+            background: var(--gradient-main);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* 上传区域 */
+        .upload-section {
+            margin-bottom: 70px;
+        }
+
+        .upload-area {
+            background: rgba(255, 255, 255, 0.7);
+            border: 2px dashed var(--border-strong);
+            border-radius: 28px;
+            padding: 70px 50px;
+            text-align: center;
+            transition: all 0.4s;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(20px);
+        }
+
+        .upload-area::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            background: var(--gradient-main);
+            border-radius: 28px;
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.4s;
+        }
+
+        .upload-area:hover::before {
+            opacity: 0.15;
+        }
+
+        .upload-area:hover {
+            border-color: transparent;
+            transform: translateY(-4px);
+            box-shadow: 0 25px 60px rgba(0, 102, 255, 0.25);
+        }
+
+        .upload-icon-wrapper {
+            width: 100px;
+            height: 100px;
+            background: var(--gradient-main);
+            border-radius: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 28px;
+            font-size: 44px;
+            box-shadow: 0 10px 40px rgba(124, 58, 237, 0.4);
+            animation: float-icon 4s ease-in-out infinite;
+        }
+
+        @keyframes float-icon {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-12px); }
+        }
+
+        .upload-area h3 {
+            font-size: 24px;
+            margin-bottom: 12px;
+        }
+
+        .upload-area p {
+            color: var(--text-secondary);
+            margin-bottom: 28px;
+        }
+
+        .upload-formats {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .format-tag {
+            padding: 6px 18px;
+            background: rgba(255, 255, 255, 0.5);
+            border: 1px solid var(--border-glass);
+            border-radius: 20px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* 历史记录 */
+        .history-section {
+            margin-bottom: 60px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+        }
+
+        .section-title {
+            font-size: 22px;
+            font-weight: 600;
+        }
+
+        .view-all {
+            color: var(--cyber-green);
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: gap 0.3s;
+        }
+
+        .view-all:hover {
+            gap: 10px;
+        }
+
+        .history-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            gap: 24px;
+        }
+
+        .paper-card {
+            background: rgba(255, 255, 255, 0.7);
+            border: 2px solid var(--border-glass);
+            border-radius: 22px;
+            padding: 26px;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            backdrop-filter: blur(20px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .paper-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--gradient-main);
+            transform: scaleX(0);
+            transition: transform 0.4s;
+        }
+
+        .paper-card:hover {
+            transform: translateY(-8px);
+            border-color: var(--cyber-blue);
+            box-shadow: 0 20px 50px rgba(0, 102, 255, 0.2);
+        }
+
+        .paper-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .paper-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 18px;
+        }
+
+        .paper-icon {
+            width: 54px;
+            height: 54px;
+            background: var(--gradient-main);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .paper-status {
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-done {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+        }
+
+        .status-processing {
+            background: rgba(0, 255, 136, 0.15);
+            color: var(--cyber-green);
+        }
+
+        .paper-title {
+            font-size: 17px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            line-height: 1.5;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .paper-meta {
+            display: flex;
+            gap: 20px;
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+
+        /* 分析页面 */
+        .analysis-header {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            margin-bottom: 40px;
+        }
+
+        .back-btn {
+            width: 52px;
+            height: 52px;
+            background: rgba(255, 255, 255, 0.7);
+            border: 2px solid var(--border-strong);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: var(--text-primary);
+            font-size: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .back-btn:hover {
+            background: rgba(0, 102, 255, 0.1);
+            border-color: var(--cyber-blue);
+            transform: translateX(-4px);
+            box-shadow: 0 0 20px rgba(0, 102, 255, 0.3);
+        }
+
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.7);
+            border: 2px solid var(--border-strong);
+            border-radius: 24px;
+            padding: 32px;
+            backdrop-filter: blur(20px);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+
+        .card-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--gradient-main);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .card-title {
+            font-size: 19px;
+            font-weight: 600;
+        }
+
+        /* 论文信息 */
+        .paper-info-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .info-item {
+            background: rgba(255, 255, 255, 0.5);
+            border: 2px solid var(--border-glass);
+            border-radius: 16px;
+            padding: 24px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .info-item:hover {
+            background: rgba(0, 102, 255, 0.05);
+            border-color: var(--cyber-blue);
+        }
+
+        .info-item .value {
+            font-size: 28px;
+            font-weight: 700;
+            background: var(--gradient-main);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+        }
+
+        .info-item .label {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* 模型选择 */
+        .model-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 14px;
+        }
+
+        .model-item {
+            background: rgba(255, 255, 255, 0.5);
+            border: 2px solid var(--border-glass);
+            border-radius: 16px;
+            padding: 22px;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .model-item::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: var(--gradient-main);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .model-item:hover {
+            border-color: var(--cyber-blue);
+        }
+
+        .model-item.selected {
+            border-color: var(--cyber-blue);
+            background: rgba(0, 102, 255, 0.08);
+        }
+
+        .model-item.selected::before {
+            opacity: 0.08;
+        }
+
+        .model-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .model-name {
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .model-check {
+            width: 24px;
+            height: 24px;
+            border: 2px solid var(--border-glass);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            color: transparent;
+        }
+
+        .model-item.selected .model-check {
+            background: var(--gradient-main);
+            border-color: transparent;
+            color: white;
+        }
+
+        .model-desc {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* 分析选项 */
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .option-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 20px;
+            background: rgba(255, 255, 255, 0.5);
+            border: 2px solid var(--border-glass);
+            border-radius: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .option-item:hover {
+            background: rgba(0, 102, 255, 0.05);
+            border-color: var(--cyber-blue);
+        }
+
+        .option-item input[type="checkbox"] {
+            display: none;
+        }
+
+        .option-check {
+            width: 22px;
+            height: 22px;
+            border: 2px solid var(--border-glass);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            flex-shrink: 0;
+        }
+
+        .option-item input:checked + .option-check {
+            background: var(--gradient-main);
+            border-color: transparent;
+        }
+
+        .option-item input:checked + .option-check::after {
+            content: '✓';
+            color: white;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .analyze-btn-container {
+            grid-column: span 2;
+            margin-top: 20px;
+        }
+
+        .analyze-btn {
+            width: 100%;
+            padding: 20px;
+            font-size: 18px;
+            justify-content: center;
+            border-radius: 18px;
+        }
+
+        /* 结果页面 */
+        .results-grid {
+            display: grid;
+            grid-template-columns: 1.8fr 1fr;
+            gap: 28px;
+        }
+
+        .result-tabs {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 28px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+        }
+
+        .tab-btn {
+            padding: 12px 24px;
+            background: rgba(255, 255, 255, 0.5);
+            border: 2px solid var(--border-glass);
+            border-radius: 12px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.3s;
+            white-space: nowrap;
+            font-weight: 500;
+        }
+
+        .tab-btn:hover, .tab-btn.active {
+            background: var(--gradient-main);
+            border-color: transparent;
+            color: white;
+        }
+
+        .result-content {
+            background: rgba(255, 255, 255, 0.7);
+            border: 2px solid var(--border-strong);
+            border-radius: 24px;
+            padding: 34px;
+            backdrop-filter: blur(20px);
+        }
+
+        .result-section {
+            margin-bottom: 32px;
+        }
+
+        .result-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .result-section h4 {
+            font-size: 17px;
+            font-weight: 600;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .result-badge {
+            font-size: 10px;
+            padding: 4px 10px;
+            background: var(--gradient-main);
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        .result-text {
+            color: var(--text-secondary);
+            line-height: 1.9;
+            font-size: 15px;
+        }
+
+        .key-findings {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .finding-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            padding: 18px;
+            background: rgba(255, 255, 255, 0.5);
+            border: 2px solid var(--border-glass);
+            border-radius: 14px;
+            border-left: 4px solid var(--cyber-blue);
+            transition: all 0.3s;
+        }
+
+        .finding-item:hover {
+            background: rgba(0, 102, 255, 0.05);
+            transform: translateX(4px);
+            border-color: var(--cyber-blue);
+        }
+
+        .finding-bullet {
+            width: 28px;
+            height: 28px;
+            background: var(--gradient-main);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        /* 右侧面板 */
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
+        .side-card {
+            background: rgba(255, 255, 255, 0.7);
+            border: 2px solid var(--border-strong);
+            border-radius: 22px;
+            padding: 26px;
+            backdrop-filter: blur(20px);
+        }
+
+        .side-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .side-card-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .side-card-action {
+            font-size: 13px;
+            color: var(--cyber-green);
+            cursor: pointer;
+            transition: opacity 0.3s;
+        }
+
+        .side-card-action:hover {
+            opacity: 0.8;
+        }
+
+        .pdf-placeholder {
+            background: rgba(255, 255, 255, 0.5);
+            border: 2px dashed var(--border-glass);
+            height: 220px;
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            gap: 12px;
+            font-size: 40px;
+        }
+
+        .pdf-placeholder span {
+            font-size: 14px;
+        }
+
+        /* 模型评分 */
+        .model-score {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 0;
+            border-bottom: 1px solid rgba(0, 102, 255, 0.1);
+        }
+
+        .model-score:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .model-score-name {
+            width: 80px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .model-score-bar {
+            flex: 1;
+            height: 8px;
+            background: rgba(0, 102, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .model-score-fill {
+            height: 100%;
+            background: var(--gradient-main);
+            border-radius: 4px;
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .model-score-value {
+            width: 40px;
+            text-align: right;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--cyber-green);
+        }
+
+        /* PPT生成 */
+        .ppt-section {
+            background: rgba(255, 255, 255, 0.7);
+            border: 2px solid var(--border-strong);
+            border-radius: 24px;
+            padding: 34px;
+            margin-top: 28px;
+            backdrop-filter: blur(20px);
+        }
+
+        .ppt-templates {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            margin: 24px 0;
+        }
+
+        .template-item {
+            background: rgba(255, 255, 255, 0.5);
+            border: 2px solid var(--border-glass);
+            border-radius: 16px;
+            padding: 20px 14px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .template-item:hover {
+            border-color: var(--cyber-blue);
+            background: rgba(0, 102, 255, 0.05);
+        }
+
+        .template-item.selected {
+            border-color: var(--cyber-blue);
+            background: rgba(0, 102, 255, 0.08);
+        }
+
+        .template-preview {
+            height: 70px;
+            background: rgba(0, 102, 255, 0.1);
+            border-radius: 10px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+        }
+
+        .template-item.selected .template-preview {
+            background: var(--gradient-main);
+        }
+
+        .template-name {
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .ppt-slides {
+            display: flex;
+            gap: 14px;
+            margin: 24px 0;
+            overflow-x: auto;
+            padding: 10px 0;
+        }
+
+        .slide-preview {
+            width: 140px;
+            height: 88px;
+            background: rgba(255, 255, 255, 0.5);
+            border: 2px solid var(--border-glass);
+            border-radius: 12px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            color: var(--text-secondary);
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .slide-preview:hover {
+            border-color: var(--cyber-blue);
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(0, 102, 255, 0.3);
+        }
+
+        .ppt-actions {
+            display: flex;
+            gap: 14px;
+            margin-top: 24px;
+        }
+
+        .ppt-actions .btn {
+            flex: 1;
+            justify-content: center;
+            padding: 16px;
+            font-size: 15px;
+        }
+
+        /* 加载动画 */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(240, 244, 248, 0.95);
+            backdrop-filter: blur(20px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .loading-content {
+            text-align: center;
+        }
+
+        .loading-spinner {
+            width: 70px;
+            height: 70px;
+            border: 3px solid rgba(0, 102, 255, 0.2);
+            border-top-color: var(--cyber-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 32px;
+            box-shadow: 0 0 40px rgba(0, 102, 255, 0.3);
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 18px;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+        }
+
+        .loading-progress {
+            width: 320px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .loading-progress-bar {
+            height: 100%;
+            background: var(--gradient-main);
+            border-radius: 4px;
+            width: 0%;
+            transition: width 0.4s;
+            position: relative;
+        }
+
+        .loading-progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            animation: shimmer 1.5s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        /* Toast提示 */
+        .toast-container {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 3000;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .toast {
+            background: rgba(255, 255, 255, 0.95);
+            border: 2px solid var(--border-strong);
+            border-radius: 16px;
+            padding: 18px 24px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            animation: slideInRight 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            backdrop-filter: blur(20px);
+            box-shadow: 0 10px 40px rgba(0, 102, 255, 0.2);
+        }
+
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .toast.success {
+            border-color: rgba(16, 185, 129, 0.3);
+        }
+
+        .toast.error {
+            border-color: rgba(255, 107, 107, 0.3);
+        }
+
+        .toast.info {
+            border-color: rgba(0, 255, 136, 0.3);
+        }
+
+        .toast-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .toast.success .toast-icon {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+
+        .toast.error .toast-icon {
+            background: rgba(255, 107, 107, 0.2);
+            color: #FF6B6B;
+        }
+
+        .toast.info .toast-icon {
+            background: rgba(0, 255, 136, 0.2);
+            color: var(--cyber-green);
+        }
+
+        /* 响应式 */
+        @media (max-width: 1200px) {
+            .results-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .analysis-grid {
+                grid-template-columns: 1fr;
+            }
+            .card-span-2 {
+                grid-column: span 1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .navbar {
+                padding: 0 20px;
+            }
+            .nav-links {
+                display: none;
+            }
+            .container {
+                padding: 100px 20px 30px;
+            }
+            .hero-title {
+                font-size: 36px;
+            }
+            .history-grid {
+                grid-template-columns: 1fr;
+            }
+            .model-grid, .options-grid {
+                grid-template-columns: 1fr;
+            }
+            .analyze-btn-container {
+                grid-column: span 1;
+            }
+            .ppt-templates {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Canvas 粒子背景 -->
+    <canvas id="bgCanvas"></canvas>
+
+    <!-- 网格线 -->
+    <div class="grid-lines"></div>
+
+    <!-- 扫描线 -->
+    <div class="scanline"></div>
+
+    <!-- 暗角 -->
+    <div class="vignette"></div>
+
+    <!-- 装饰线 -->
+    <div class="tech-line tech-line-h" style="top: 15%; left: 5%;"></div>
+    <div class="tech-line tech-line-v" style="top: 10%; left: 5%;"></div>
+    <div class="tech-line tech-line-h" style="bottom: 20%; right: 8%;"></div>
+    <div class="tech-line tech-line-v" style="bottom: 15%; right: 8%;"></div>
+
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <a href="#" class="logo" onclick="showPage('home')">
+            <div class="logo-icon">📊</div>
+            <span class="logo-text">PaperWise</span>
+        </a>
+        <div class="nav-links">
+            <a href="#" class="active" onclick="showPage('home')">首页</a>
+            <a href="#" onclick="showPage('analysis')">分析中心</a>
+            <a href="#" onclick="showPage('results')">我的分析</a>
+            <a href="#">API文档</a>
+        </div>
+        <div class="nav-actions">
+            <button class="btn btn-ghost">登录</button>
+            <button class="btn btn-primary btn-glow">免费注册</button>
+        </div>
+    </nav>
+
+    <!-- 加载遮罩 -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <div class="loading-text" id="loadingText">正在分析论文...</div>
+            <div class="loading-progress">
+                <div class="loading-progress-bar" id="loadingProgress"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast容器 -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- 首页 -->
+    <div class="page active" id="page-home">
+        <div class="container">
+            <div class="hero-section">
+                <div class="hero-badge">
+                    <span class="dot"></span>
+                    AI驱动的论文智能分析平台
+                </div>
+                <h1 class="hero-title">
+                    让阅读更深入<br>
+                    <span class="gradient-text">让理解更透彻</span>
+                </h1>
+                <p class="hero-subtitle">
+                    上传论文，AI自动提取核心要素，生成专业PPT演示文稿
+                </p>
+            </div>
+
+            <!-- 上传区域 -->
+            <div class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon-wrapper">📄</div>
+                    <h3>拖拽论文文件到此处上传</h3>
+                    <p>或点击选择文件开始智能分析</p>
+                    <div class="upload-formats">
+                        <span class="format-tag">PDF</span>
+                        <span class="format-tag">Word</span>
+                        <span class="format-tag">TXT</span>
+                        <span class="format-tag">Markdown</span>
+                    </div>
+                    <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.txt,.md" hidden>
+                </div>
+            </div>
+
+            <!-- 历史记录 -->
+            <div class="history-section">
+                <div class="section-header">
+                    <h2 class="section-title">历史分析记录</h2>
+                    <span class="view-all" onclick="showToast('查看全部历史记录', 'info')">
+                        查看全部 →
+                    </span>
+                </div>
+                <div class="history-grid">
+                    <div class="paper-card" onclick="startAnalysis('Transformer架构研究.pdf')">
+                        <div class="paper-card-header">
+                            <div class="paper-icon">📄</div>
+                            <span class="paper-status status-done">已完成</span>
+                        </div>
+                        <div class="paper-title">Transformer架构研究：注意力机制的深度解析与创新</div>
+                        <div class="paper-meta">
+                            <span>📄 24页</span>
+                            <span>🕐 2024-01-15</span>
+                        </div>
+                    </div>
+                    <div class="paper-card" onclick="startAnalysis('深度学习综述.pdf')">
+                        <div class="paper-card-header">
+                            <div class="paper-icon">📄</div>
+                            <span class="paper-status status-done">已完成</span>
+                        </div>
+                        <div class="paper-title">深度学习在计算机视觉中的应用综述与未来展望</div>
+                        <div class="paper-meta">
+                            <span>📄 18页</span>
+                            <span>🕐 2024-01-14</span>
+                        </div>
+                    </div>
+                    <div class="paper-card" onclick="startAnalysis('大模型进展.pdf')">
+                        <div class="paper-card-header">
+                            <div class="paper-icon">📄</div>
+                            <span class="paper-status status-processing">分析中</span>
+                        </div>
+                        <div class="paper-title">大语言模型最新研究进展与伦理挑战</div>
+                        <div class="paper-meta">
+                            <span>📄 32页</span>
+                            <span>🕐 正在分析</span>
+                        </div>
+                    </div>
+                    <div class="paper-card" onclick="startAnalysis('知识图谱研究.pdf')">
+                        <div class="paper-card-header">
+                            <div class="paper-icon">📄</div>
+                            <span class="paper-status status-done">已完成</span>
+                        </div>
+                        <div class="paper-title">知识图谱构建方法研究及其在智能问答中的应用</div>
+                        <div class="paper-meta">
+                            <span>📄 28页</span>
+                            <span>🕐 2024-01-12</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 分析页面 -->
+    <div class="page" id="page-analysis">
+        <div class="container">
+            <div class="analysis-header">
+                <button class="back-btn" onclick="showPage('home')">←</button>
+                <h2 id="analysisTitle">Transformer架构研究.pdf</h2>
+            </div>
+
+            <div class="analysis-grid">
+                <!-- 论文信息 -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-icon">📄</div>
+                        <span class="card-title">论文信息</span>
+                    </div>
+                    <div class="paper-info-grid">
+                        <div class="info-item">
+                            <div class="value">24</div>
+                            <div class="label">页数</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="value">12,580</div>
+                            <div class="label">字数</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="value">3.2MB</div>
+                            <div class="label">文件大小</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI模型选择 -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-icon">🤖</div>
+                        <span class="card-title">选择AI模型</span>
+                    </div>
+                    <div class="model-grid">
+                        <div class="model-item selected" onclick="toggleModel(this)">
+                            <div class="model-header">
+                                <span class="model-name">GPT-4</span>
+                                <div class="model-check">✓</div>
+                            </div>
+                            <div class="model-desc">OpenAI 最新大模型，分析能力强</div>
+                        </div>
+                        <div class="model-item selected" onclick="toggleModel(this)">
+                            <div class="model-header">
+                                <span class="model-name">MiniMax</span>
+                                <div class="model-check">✓</div>
+                            </div>
+                            <div class="model-desc">国产大模型，中文理解优秀</div>
+                        </div>
+                        <div class="model-item" onclick="toggleModel(this)">
+                            <div class="model-header">
+                                <span class="model-name">GLM-4</span>
+                                <div class="model-check"></div>
+                            </div>
+                            <div class="model-desc">智谱AI，多任务处理能力强</div>
+                        </div>
+                        <div class="model-item" onclick="toggleModel(this)">
+                            <div class="model-header">
+                                <span class="model-name">通义千问</span>
+                                <div class="model-check"></div>
+                            </div>
+                            <div class="model-desc">阿里达摩院，推理能力突出</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 分析选项 -->
+                <div class="card card-span-2">
+                    <div class="card-header">
+                        <div class="card-icon">⚙️</div>
+                        <span class="card-title">分析选项</span>
+                    </div>
+                    <div class="options-grid">
+                        <label class="option-item">
+                            <input type="checkbox" checked>
+                            <span class="option-check"></span>
+                            <span>摘要提取</span>
+                        </label>
+                        <label class="option-item">
+                            <input type="checkbox" checked>
+                            <span class="option-check"></span>
+                            <span>研究方法</span>
+                        </label>
+                        <label class="option-item">
+                            <input type="checkbox" checked>
+                            <span class="option-check"></span>
+                            <span>核心结论</span>
+                        </label>
+                        <label class="option-item">
+                            <input type="checkbox" checked>
+                            <span class="option-check"></span>
+                            <span>数据分析</span>
+                        </label>
+                        <label class="option-item">
+                            <input type="checkbox">
+                            <span class="option-check"></span>
+                            <span>创新点提炼</span>
+                        </label>
+                        <label class="option-item">
+                            <input type="checkbox">
+                            <span class="option-check"></span>
+                            <span>参考文献</span>
+                        </label>
+                        <label class="option-item">
+                            <input type="checkbox">
+                            <span class="option-check"></span>
+                            <span>技术路线</span>
+                        </label>
+                        <label class="option-item">
+                            <input type="checkbox">
+                            <span class="option-check"></span>
+                            <span>全文翻译</span>
+                        </label>
+                        <div class="analyze-btn-container">
+                            <button class="btn btn-primary analyze-btn btn-glow" onclick="startAnalyze()">
+                                <span>🚀</span>
+                                开始智能分析
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 结果页面 -->
+    <div class="page" id="page-results">
+        <div class="container">
+            <div class="analysis-header">
+                <button class="back-btn" onclick="showPage('analysis')">←</button>
+                <h2>分析结果 - Transformer架构研究.pdf</h2>
+                <button class="btn btn-primary" style="margin-left: auto;" onclick="showToast('PPT下载成功', 'success')">
+                    📥 下载PPT
+                </button>
+            </div>
+
+            <div class="results-grid">
+                <!-- 左侧分析结果 -->
+                <div>
+                    <div class="result-tabs">
+                        <button class="tab-btn active">核心摘要</button>
+                        <button class="tab-btn">关键发现</button>
+                        <button class="tab-btn">研究方法</button>
+                        <button class="tab-btn">结论创新</button>
+                    </div>
+
+                    <div class="result-content">
+                        <div class="result-section">
+                            <h4>
+                                论文摘要
+                                <span class="result-badge">AI生成</span>
+                            </h4>
+                            <p class="result-text">
+                                本文系统性地研究了Transformer架构及其在自然语言处理领域的应用。研究提出了多头注意力机制的新变体，通过引入位置编码增强和层归一化优化，显著提升了模型在长文本处理任务中的性能。实验结果表明，该方法在多个基准数据集上取得了最先进的成果。
+                            </p>
+                        </div>
+
+                        <div class="result-section">
+                            <h4>核心创新点</h4>
+                            <div class="key-findings">
+                                <div class="finding-item">
+                                    <span class="finding-bullet">1</span>
+                                    <span>提出改进型多头注意力机制，降低计算复杂度至O(n)</span>
+                                </div>
+                                <div class="finding-item">
+                                    <span class="finding-bullet">2</span>
+                                    <span>引入相对位置编码，有效处理长序列依赖关系</span>
+                                </div>
+                                <div class="finding-item">
+                                    <span class="finding-bullet">3</span>
+                                    <span>优化层归一化策略，提升模型训练稳定性</span>
+                                </div>
+                                <div class="finding-item">
+                                    <span class="finding-bullet">4</span>
+                                    <span>提出高效的模型压缩方法，减少50%推理时间</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="result-section">
+                            <h4>实验结果</h4>
+                            <p class="result-text">
+                                在SQuAD 2.0数据集上，本文方法相比原版Transformer提升了2.3%的F1分数。在GLUE基准测试中，平均得分达到87.5，较基线模型提升5.2%。消融实验证明了各改进模块的有效性，为后续研究提供了重要的参考基础。
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- PPT生成区域 -->
+                    <div class="ppt-section">
+                        <div class="card-header">
+                            <div class="card-icon">📊</div>
+                            <span class="card-title">生成PPT演示文稿</span>
+                        </div>
+                        <div class="ppt-templates">
+                            <div class="template-item selected" onclick="selectTemplate(this)">
+                                <div class="template-preview">🎓</div>
+                                <div class="template-name">学术报告</div>
+                            </div>
+                            <div class="template-item" onclick="selectTemplate(this)">
+                                <div class="template-preview">💻</div>
+                                <div class="template-name">科技风格</div>
+                            </div>
+                            <div class="template-item" onclick="selectTemplate(this)">
+                                <div class="template-preview">📈</div>
+                                <div class="template-name">简洁商务</div>
+                            </div>
+                            <div class="template-item" onclick="selectTemplate(this)">
+                                <div class="template-preview">🎨</div>
+                                <div class="template-name">创意彩色</div>
+                            </div>
+                        </div>
+                        <div class="ppt-slides">
+                            <div class="slide-preview">1</div>
+                            <div class="slide-preview">2</div>
+                            <div class="slide-preview">3</div>
+                            <div class="slide-preview">4</div>
+                            <div class="slide-preview">5</div>
+                            <div class="slide-preview">6</div>
+                            <div class="slide-preview">...</div>
+                        </div>
+                        <div class="ppt-actions">
+                            <button class="btn btn-success" onclick="generatePPT()">
+                                📥 生成并下载PPT
+                            </button>
+                            <button class="btn btn-ghost" onclick="showToast('已复制预览链接', 'success')">
+                                🔗 分享预览链接
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧面板 -->
+                <div class="side-panel">
+                    <div class="side-card">
+                        <div class="side-card-header">
+                            <span class="side-card-title">原始论文</span>
+                            <span class="side-card-action">新窗口打开</span>
+                        </div>
+                        <div class="pdf-placeholder">
+                            📄
+                            <span>PDF预览区域</span>
+                        </div>
+                    </div>
+
+                    <div class="side-card">
+                        <div class="side-card-header">
+                            <span class="side-card-title">AI模型评分</span>
+                        </div>
+                        <div class="model-score">
+                            <span class="model-score-name">GPT-4</span>
+                            <div class="model-score-bar">
+                                <div class="model-score-fill" style="width: 92%;"></div>
+                            </div>
+                            <span class="model-score-value">9.2</span>
+                        </div>
+                        <div class="model-score">
+                            <span class="model-score-name">GLM-4</span>
+                            <div class="model-score-bar">
+                                <div class="model-score-fill" style="width: 87%;"></div>
+                            </div>
+                            <span class="model-score-value">8.7</span>
+                        </div>
+                        <div class="model-score">
+                            <span class="model-score-name">MiniMax</span>
+                            <div class="model-score-bar">
+                                <div class="model-score-fill" style="width: 85%;"></div>
+                            </div>
+                            <span class="model-score-value">8.5</span>
+                        </div>
+                        <div class="model-score">
+                            <span class="model-score-name">通义千问</span>
+                            <div class="model-score-bar">
+                                <div class="model-score-fill" style="width: 83%;"></div>
+                            </div>
+                            <span class="model-score-value">8.3</span>
+                        </div>
+                    </div>
+
+                    <div class="side-card">
+                        <div class="side-card-header">
+                            <span class="side-card-title">快速操作</span>
+                        </div>
+                        <button class="btn btn-ghost" style="width: 100%; margin-bottom: 12px;" onclick="copySummary()">
+                            📋 复制摘要
+                        </button>
+                        <button class="btn btn-ghost" style="width: 100%; margin-bottom: 12px;" onclick="showToast('已生成分享链接', 'success')">
+                            🔗 生成分享链接
+                        </button>
+                        <button class="btn btn-ghost" style="width: 100%;" onclick="showToast('已添加到收藏', 'success')">
+                            ⭐ 收藏此分析
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 页面切换
+        function showPage(pageName) {
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+            document.getElementById('page-' + pageName).classList.add('active');
+            window.scrollTo(0, 0);
+        }
+
+        // 模型选择
+        function toggleModel(element) {
+            element.classList.toggle('selected');
+            const check = element.querySelector('.model-check');
+            check.textContent = element.classList.contains('selected') ? '✓' : '';
+        }
+
+        // 模板选择
+        function selectTemplate(element) {
+            document.querySelectorAll('.template-item').forEach(t => t.classList.remove('selected'));
+            element.classList.add('selected');
+        }
+
+        // 上传区域交互
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = 'var(--cyber-green)';
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.style.borderColor = 'var(--border-glass)';
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = 'var(--border-glass)';
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileUpload(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileUpload(e.target.files[0]);
+            }
+        });
+
+        function handleFileUpload(file) {
+            showToast(`正在上传: ${file.name}`, 'info');
+            setTimeout(() => {
+                startAnalysis(file.name);
+            }, 1000);
+        }
+
+        // 开始分析
+        function startAnalysis(filename) {
+            document.getElementById('analysisTitle').textContent = filename;
+            showPage('analysis');
+        }
+
+        // 执行分析
+        function startAnalyze() {
+            const overlay = document.getElementById('loadingOverlay');
+            const progressBar = document.getElementById('loadingProgress');
+            const loadingText = document.getElementById('loadingText');
+
+            overlay.classList.add('active');
+
+            const stages = [
+                { progress: 20, text: '正在解析PDF文档...' },
+                { progress: 40, text: 'GPT-4 分析中...' },
+                { progress: 60, text: 'MiniMax 分析中...' },
+                { progress: 80, text: '整合分析结果...' },
+                { progress: 100, text: '生成PPT中...' }
+            ];
+
+            let currentStage = 0;
+
+            function nextStage() {
+                if (currentStage < stages.length) {
+                    const stage = stages[currentStage];
+                    progressBar.style.width = stage.progress + '%';
+                    loadingText.textContent = stage.text;
+                    currentStage++;
+
+                    if (currentStage < stages.length) {
+                        setTimeout(nextStage, 800);
+                    } else {
+                        setTimeout(() => {
+                            overlay.classList.remove('active');
+                            showPage('results');
+                            showToast('分析完成！', 'success');
+                        }, 500);
+                    }
+                }
+            }
+
+            nextStage();
+        }
+
+        // 生成PPT
+        function generatePPT() {
+            showToast('PPT生成中，请稍候...', 'info');
+            setTimeout(() => {
+                showToast('PPT生成成功！', 'success');
+            }, 2000);
+        }
+
+        // 复制摘要
+        function copySummary() {
+            showToast('已复制到剪贴板', 'success');
+        }
+
+        // Toast提示
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+
+            const icons = {
+                success: '✓',
+                error: '✗',
+                info: 'ℹ'
+            };
+
+            toast.innerHTML = `
+                <span class="toast-icon">${icons[type]}</span>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideInRight 0.3s ease reverse';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Tab切换
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+
+        // 选项点击
+        document.querySelectorAll('.option-item').forEach(item => {
+            item.addEventListener('click', function() {
+                const checkbox = this.querySelector('input');
+                checkbox.checked = !checkbox.checked;
+            });
+        });
+
+        // ============================================
+        // 粒子系统动画
+        // ============================================
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        let particles = [];
+        let dataStreams = [];
+        let stars = [];
+        let mouseX = 0, mouseY = 0;
+
+        // 科技感配色 - 亮色背景
+        const colors = {
+            blue: '#0066ff',
+            purple: '#7c3aed',
+            cyan: '#0ea5e9',
+            dark: '#1a1a2e'
+        };
+
+        // 调整画布大小
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        // 粒子类
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.size = Math.random() * 3 + 1;
+                this.baseSize = this.size;
+                this.speedX = (Math.random() - 0.5) * 0.8;
+                this.speedY = (Math.random() - 0.5) * 0.8;
+                this.color = [colors.blue, colors.purple, colors.cyan][Math.floor(Math.random() * 3)];
+                this.alpha = Math.random() * 0.6 + 0.4;
+                this.pulse = Math.random() * Math.PI * 2;
+            }
+
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                this.pulse += 0.05;
+
+                // 边界检测
+                if (this.x < 0 || this.x > width || this.y < 0 || this.y > height) {
+                    this.reset();
+                    this.x = Math.random() < 0.5 ? 0 : width;
+                    this.y = Math.random() * height;
+                }
+
+                // 鼠标交互
+                const dx = mouseX - this.x;
+                const dy = mouseY - this.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < 150) {
+                    this.size = this.baseSize + (150 - dist) / 25;
+                    this.alpha = 0.5 + (150 - dist) / 150 * 0.5;
+                } else {
+                    this.size = this.baseSize;
+                    this.alpha = 0.4 + Math.sin(this.pulse) * 0.3;
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.alpha;
+                ctx.fill();
+
+                // 发光效果
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size * 2.5, 0, Math.PI * 2);
+                const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 2.5);
+                gradient.addColorStop(0, this.color + '60');
+                gradient.addColorStop(1, 'transparent');
+                ctx.fillStyle = gradient;
+                ctx.fill();
+            }
+        }
+
+        // 数据流类
+        class DataStream {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.length = Math.random() * 120 + 60;
+                this.speed = Math.random() * 2 + 1.5;
+                this.direction = Math.random() < 0.5 ? 'horizontal' : 'vertical';
+                this.color = Math.random() < 0.5 ? colors.blue : colors.purple;
+                this.alpha = Math.random() * 0.4 + 0.2;
+                this.bits = Math.floor(Math.random() * 6) + 4;
+            }
+
+            update() {
+                if (this.direction === 'horizontal') {
+                    this.x += this.speed;
+                    if (this.x > width + this.length) {
+                        this.reset();
+                        this.x = -this.length;
+                    }
+                } else {
+                    this.y += this.speed;
+                    if (this.y > height + this.length) {
+                        this.reset();
+                        this.y = -this.length;
+                    }
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.strokeStyle = this.color;
+                ctx.globalAlpha = this.alpha;
+                ctx.lineWidth = 2;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 8;
+
+                if (this.direction === 'horizontal') {
+                    // 绘制数据流线条
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y);
+                    ctx.lineTo(this.x + this.length, this.y);
+                    ctx.stroke();
+
+                    // 绘制比特数据点
+                    for (let i = 0; i < this.bits; i++) {
+                        const bitX = this.x + (this.length / this.bits) * i;
+                        const bitY = this.y + (Math.random() - 0.5) * 12;
+                        ctx.beginPath();
+                        ctx.arc(bitX, bitY, 2.5, 0, Math.PI * 2);
+                        ctx.fillStyle = this.color;
+                        ctx.fill();
+                    }
+
+                    // 头部发光点
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.length, this.y, 5, 0, Math.PI * 2);
+                    ctx.fillStyle = this.color;
+                    ctx.fill();
+                } else {
+                    // 垂直数据流
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y);
+                    ctx.lineTo(this.x, this.y + this.length);
+                    ctx.stroke();
+
+                    for (let i = 0; i < this.bits; i++) {
+                        const bitX = this.x + (Math.random() - 0.5) * 12;
+                        const bitY = this.y + (this.length / this.bits) * i;
+                        ctx.beginPath();
+                        ctx.arc(bitX, bitY, 2.5, 0, Math.PI * 2);
+                        ctx.fillStyle = this.color;
+                        ctx.fill();
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y + this.length, 5, 0, Math.PI * 2);
+                    ctx.fillStyle = this.color;
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // 闪烁光点类 (替代星星)
+        class TwinkleDot {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.size = Math.random() * 2 + 1;
+                this.twinkle = Math.random() * Math.PI * 2;
+                this.twinkleSpeed = Math.random() * 0.08 + 0.03;
+            }
+
+            update() {
+                this.twinkle += this.twinkleSpeed;
+            }
+
+            draw() {
+                const alpha = 0.4 + Math.sin(this.twinkle) * 0.4;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = colors.blue;
+                ctx.globalAlpha = alpha;
+                ctx.fill();
+            }
+        }
+
+        // 初始化粒子
+        function initParticles() {
+            particles = [];
+            dataStreams = [];
+            twinkleDots = [];
+
+            // 创建粒子
+            for (let i = 0; i < 80; i++) {
+                particles.push(new Particle());
+            }
+
+            // 创建数据流
+            for (let i = 0; i < 10; i++) {
+                dataStreams.push(new DataStream());
+            }
+
+            // 创建闪烁光点
+            for (let i = 0; i < 40; i++) {
+                twinkleDots.push(new TwinkleDot());
+            }
+        }
+
+        // 绘制连线
+        function drawConnections() {
+            for (let i = 0; i < particles.length; i++) {
+                for (let j = i + 1; j < particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < 100) {
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+
+                        const alpha = (1 - dist / 100) * 0.25;
+                        ctx.strokeStyle = particles[i].color;
+                        ctx.globalAlpha = alpha;
+                        ctx.lineWidth = 0.8;
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        // 主动画循环
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+
+            // 绘制闪烁光点
+            twinkleDots.forEach(dot => {
+                dot.update();
+                dot.draw();
+            });
+
+            // 绘制数据流
+            dataStreams.forEach(stream => {
+                stream.update();
+                stream.draw();
+            });
+
+            // 绘制连线
+            drawConnections();
+
+            // 绘制粒子
+            particles.forEach(particle => {
+                particle.update();
+                particle.draw();
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        // 鼠标跟踪
+        document.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        // 窗口大小改变
+        window.addEventListener('resize', () => {
+            resize();
+            initParticles();
+        });
+
+        // 初始化
+        resize();
+        initParticles();
+        animate();
+    </script>
+</body>
+
